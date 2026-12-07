@@ -5,6 +5,7 @@ import { Scene } from '@esri/react-arcgis';
 import palette from 'google-palette';
 import TrajectoryController from './TrajectoryController';
 import TrajectoryZoom from './TrajectoryZoom';
+import PolygonOverlayController from './PolygonOverlayController';
 
 const styles = (theme) => ({
   container: {
@@ -85,6 +86,8 @@ class MapContainer extends Component {
     this.state = {
       showHelp: false,
     };
+    this.hmsSmokeLayer = new props.esriModules.GraphicsLayer();
+    this.firePerimetersLayer = new props.esriModules.GraphicsLayer();
     this.regionLayer = new props.esriModules.GraphicsLayer();
     this.trajectoryLayer = new props.esriModules.GraphicsLayer();
   }
@@ -97,7 +100,12 @@ class MapContainer extends Component {
         <Scene
           mapProperties={{
             basemap: 'satellite',
-            layers: [this.regionLayer, this.trajectoryLayer],
+            layers: [
+              this.hmsSmokeLayer,
+              this.firePerimetersLayer,
+              this.regionLayer,
+              this.trajectoryLayer,
+            ],
           }}
           viewProperties={{
             center: [-140, 30],
@@ -130,6 +138,11 @@ class MapContainer extends Component {
           trajectoryLayer={this.trajectoryLayer}
           esriModules={esriModules}
           globeUIRef={globeUIRef}
+        />
+        <PolygonOverlayController
+          hmsSmokeLayer={this.hmsSmokeLayer}
+          firePerimetersLayer={this.firePerimetersLayer}
+          esriModules={esriModules}
         />
       </div>
     );

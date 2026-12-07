@@ -1,7 +1,8 @@
 // Container for grouped plots for sparse data
 
 import { withStyles } from '@material-ui/core/styles';
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { sparseMapStyles } from './chartStyles';
 import getSparseScatterConfig from './SparseScatter';
 import { usePaletteControl } from './ChartControls/PaletteControl';
@@ -15,10 +16,22 @@ import {
 import { useColorscaleRangeControl } from './ChartControls/ColorscaleRangeControl';
 import { useMarkerOptions } from './ChartControls/MarkerControl';
 import ChartTemplate from './ChartTemplate';
+import polygonRequests from '../../../api/polygonRequests';
+import {
+  BASE_SATELLITE_LAYER,
+  buildPlotlyMapboxOverlayLayers,
+  resolveEffectiveOverlayBounds,
+} from '../helpers/polygonOverlayHelpers';
 
 const MAP_RENDER_POINT_THRESHOLD = 20000;
 
-const getSparseMapPlotConfig = (data, palette, zValues, overrides = {}) => {
+const getSparseMapPlotConfig = (
+  data,
+  palette,
+  zValues,
+  overrides = {},
+  mapboxLayers = null,
+) => {
   let { parameters, metadata } = data;
   let date = renderDate(parameters);
   let lat = renderLat(parameters);
@@ -57,15 +70,10 @@ const getSparseMapPlotConfig = (data, palette, zValues, overrides = {}) => {
     layout: {
       mapbox: {
         style: 'white-bg',
-        layers: [
-          {
-            sourcetype: 'raster',
-            source: [
-              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            ],
-            below: 'traces',
-          },
-        ],
+        layers:
+          Array.isArray(mapboxLayers) && mapboxLayers.length > 0
+            ? mapboxLayers
+            : [{ ...BASE_SATELLITE_LAYER }],
         center: data.center,
         zoom: data.zoom,
       },
@@ -81,12 +89,111 @@ const getSparseMapPlotConfig = (data, palette, zValues, overrides = {}) => {
   return plotConfig;
 };
 
+const useChartPolygonOverlays = (parameters, overlayPolygons) => {
+  const showFirePerimeters = Boolean(
+    overlayPolygons && overlayPolygons.showFirePerimeters,
+  );
+  const showHmsSmoke = Boolean(overlayPolygons && overlayPolygons.showHmsSmoke);
+  const smokeDensities = (overlayPolygons && overlayPolygons.smokeDensities) || [
+    'Light',
+    'Medium',
+    'Heavy',
+  ];
+
+  const [fireCollection, setFireCollection] = useState(null);
+  const [smokeCollection, setSmokeCollection] = useState(null);
+
+  const rawLat1 = parameters && parameters.lat1;
+  const rawLat2 = parameters && parameters.lat2;
+  const rawLon1 = parameters && parameters.lon1;
+  const rawLon2 = parameters && parameters.lon2;
+  const rawDt1 = parameters && parameters.dt1;
+  const rawDt2 = parameters && parameters.dt2;
+
+  const { lat1, lat2, lon1, lon2, dt1, dt2 } = useMemo(
+    () =>
+      resolveEffectiveOverlayBounds({
+        lat1: rawLat1,
+        lat2: rawLat2,
+        lon1: rawLon1,
+        lon2: rawLon2,
+        dt1: rawDt1,
+        dt2: rawDt2,
+      }),
+    [rawLat1, rawLat2, rawLon1, rawLon2, rawDt1, rawDt2],
+  );
+  const densitiesKey = smokeDensities.join(',');
+
+  useEffect(() => {
+    if (!showFirePerimeters) {
+      setFireCollection(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    polygonRequests
+      .fetchFirePerimeters(
+        { lat1, lat2, lon1, lon2, dt1, dt2 },
+        { signal: controller.signal },
+      )
+      .then((res) => {
+        if (res && !res.failed && !res.aborted) {
+          setFireCollection(res);
+        }
+      });
+    return () => controller.abort();
+  }, [showFirePerimeters, lat1, lat2, lon1, lon2, dt1, dt2]);
+
+  useEffect(() => {
+    if (!showHmsSmoke || !densitiesKey) {
+      setSmokeCollection(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    polygonRequests
+      .fetchHmsSmokePlumes(
+        { lat1, lat2, lon1, lon2, dt1, dt2, densities: densitiesKey },
+        { signal: controller.signal },
+      )
+      .then((res) => {
+        if (res && !res.failed && !res.aborted) {
+          setSmokeCollection(res);
+        }
+      });
+    return () => controller.abort();
+  }, [showHmsSmoke, lat1, lat2, lon1, lon2, dt1, dt2, densitiesKey]);
+
+  const effectiveFire =
+    fireCollection ||
+    (overlayPolygons &&
+      overlayPolygons.firePerimeters &&
+      overlayPolygons.firePerimeters.data);
+  const effectiveSmoke =
+    smokeCollection ||
+    (overlayPolygons &&
+      overlayPolygons.hmsSmoke &&
+      overlayPolygons.hmsSmoke.data);
+
+  return buildPlotlyMapboxOverlayLayers({
+    showHmsSmoke,
+    smokeCollection: effectiveSmoke,
+    smokeDensities,
+    showFirePerimeters,
+    fireCollection: effectiveFire,
+  });
+};
+
 const SparseMapComponent = (props) => {
   const { chart, chartIndex, overrides = {} } = props;
   const { data } = chart;
 
   const { pointCount } = data;
   const { varyWithSize } = overrides;
+
+  const overlayPolygons = useSelector((state) => state.overlayPolygons);
+  const mapboxLayers = useChartPolygonOverlays(
+    data && data.parameters,
+    overlayPolygons,
+  );
 
   let [paletteControlTuple, palette] = usePaletteControl();
   let [rangeControlTuple, rangeValues] = useColorscaleRangeControl([
@@ -110,7 +217,13 @@ const SparseMapComponent = (props) => {
   });
 
   // map plot uses palette and colorscaleRonge controls
-  let mapPlot = getSparseMapPlotConfig(data, palette, rangeValues, overrides);
+  let mapPlot = getSparseMapPlotConfig(
+    data,
+    palette,
+    rangeValues,
+    overrides,
+    mapboxLayers,
+  );
 
   let controls = [paletteControlTuple, rangeControlTuple, markerControlTuple];
 

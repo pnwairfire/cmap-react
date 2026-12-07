@@ -396,3 +396,28 @@ export const checkVizQuerySizeStore = (payload) => ({
   type: visualizationActionTypes.CHECK_VIZ_QUERY_SIZE_STORE,
   payload,
 });
+
+export const setOverlayFirePerimetersVisible = (isVisible) => ({
+  type: visualizationActionTypes.OVERLAY_FIRE_PERIMETERS_VISIBILITY_SET,
+  payload: Boolean(isVisible),
+});
+
+export const setOverlayHmsSmokeVisible = (isVisible) => ({
+  type: visualizationActionTypes.OVERLAY_HMS_SMOKE_VISIBILITY_SET,
+  payload: Boolean(isVisible),
+});
+
+export const setOverlaySmokeDensities = (densities) => ({
+  type: visualizationActionTypes.OVERLAY_SMOKE_DENSITIES_SET,
+  payload: densities,
+});
+
+export const setOverlayPolygonBounds = (bounds) => ({
+  type: visualizationActionTypes.OVERLAY_POLYGON_BOUNDS_SET,
+  payload: bounds,
+});
+
+export const setOverlayPolygonLayerState = (layerKey, layerState) => ({
+  type: visualizationActionTypes.OVERLAY_POLYGON_LAYER_STATE_SET,
+  payload: { layerKey, layerState },
+});

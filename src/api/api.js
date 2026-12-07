@@ -9,6 +9,7 @@ import dataRequests from './dataRequests';
 import newsRequests from './news';
 import notificationsRequests from './notifications';
 import highlights from './highlights';
+import polygonRequests from './polygonRequests';
 import { bulkDownloadAPI as bulkDownload } from '../features/multiDatasetDownload/api';
 import dropboxRequests from '../features/datasetDownloadDropbox/api/dropboxApi';
 
@@ -22,6 +23,7 @@ const api = {
   news: newsRequests,
   notifications: notificationsRequests,
   highlights,
+  polygons: polygonRequests,
   bulkDownload,
   dropbox: dropboxRequests,
 };

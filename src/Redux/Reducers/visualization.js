@@ -46,6 +46,11 @@ import {
   // CHECK_VIZ_QUERY_SIZE,
   CHECK_VIZ_QUERY_SIZE_STORE,
   SET_CHECK_VIZ_QUERY_SIZE_STATUS,
+  OVERLAY_FIRE_PERIMETERS_VISIBILITY_SET,
+  OVERLAY_HMS_SMOKE_VISIBILITY_SET,
+  OVERLAY_SMOKE_DENSITIES_SET,
+  OVERLAY_POLYGON_BOUNDS_SET,
+  OVERLAY_POLYGON_LAYER_STATE_SET,
 } from '../actionTypes/visualization';
 
 const monthlyClimatology = temporalResolutions.monthlyClimatology;
@@ -452,6 +457,52 @@ export default function (state, action) {
                 result: action.payload,
               },
             },
+          },
+        },
+      };
+    case OVERLAY_FIRE_PERIMETERS_VISIBILITY_SET:
+      return {
+        ...state,
+        overlayPolygons: {
+          ...state.overlayPolygons,
+          showFirePerimeters: Boolean(action.payload),
+        },
+      };
+    case OVERLAY_HMS_SMOKE_VISIBILITY_SET:
+      return {
+        ...state,
+        overlayPolygons: {
+          ...state.overlayPolygons,
+          showHmsSmoke: Boolean(action.payload),
+        },
+      };
+    case OVERLAY_SMOKE_DENSITIES_SET:
+      return {
+        ...state,
+        overlayPolygons: {
+          ...state.overlayPolygons,
+          smokeDensities: Array.isArray(action.payload) ? action.payload : [],
+        },
+      };
+    case OVERLAY_POLYGON_BOUNDS_SET:
+      return {
+        ...state,
+        overlayPolygons: {
+          ...state.overlayPolygons,
+          bounds: {
+            ...state.overlayPolygons.bounds,
+            ...action.payload,
+          },
+        },
+      };
+    case OVERLAY_POLYGON_LAYER_STATE_SET:
+      return {
+        ...state,
+        overlayPolygons: {
+          ...state.overlayPolygons,
+          [action.payload.layerKey]: {
+            ...state.overlayPolygons[action.payload.layerKey],
+            ...action.payload.layerState,
           },
         },
       };
