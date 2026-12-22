@@ -60,10 +60,14 @@ const pathToVisData = safePath(['programDetails', 'sampleVisData']);
 // reducer helper for dataset detail page variable selection
 // manages cache based on length of stored data
 const reduceDatasetVariableSelect = (state, action) => {
+  const visVariables = safePath([
+    'datasetDetailsPage',
+    'visualizableVariables',
+    'variables',
+  ])(state);
   const variableIsInList =
-    state.datasetDetailsPage.visualizableVariables.variables.some(
-      (v) => v.Short_Name === action.payload.shortname,
-    );
+    Array.isArray(visVariables) &&
+    visVariables.some((v) => v.Short_Name === action.payload.shortname);
   const oldVariable = state.datasetDetailsPage.visualizationSelection;
 
   const newShortName = action.payload.shortname;
@@ -248,11 +252,15 @@ export default function (state, action) {
         },
       };
 
-    case DATASET_VISUALIZABLE_VARS_STORE:
+    case DATASET_VISUALIZABLE_VARS_STORE: {
+      const variables = Array.isArray(
+        action.payload && action.payload.variables,
+      )
+        ? action.payload.variables
+        : [];
       // create an object with a key for every variable
-      // eslint-disable-next-line
       const dataByName = Object.fromEntries(
-        action.payload.variables.map((v) => [
+        variables.map((v) => [
           v.Short_Name,
           { data: null, loadingState: states.notTried },
         ]),
@@ -268,13 +276,15 @@ export default function (state, action) {
             ...state.datasetDetailsPage,
             visualizableVariablesLoadingState: states.succeeded,
             visualizableVariables: action.payload,
-            visualizationSelection: action.payload.variables[0].Short_Name,
+            visualizationSelection:
+              variables.length > 0 ? variables[0].Short_Name : null,
             visualizableDataByName: dataByName,
           },
         };
       } else {
         return state;
       }
+    }
     case DATASET_VISUALIZABLE_VARS_SET_LOADING_STATE:
       return {
         ...state,
