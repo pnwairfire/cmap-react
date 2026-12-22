@@ -35,6 +35,7 @@ import 'react-date-picker/dist/DatePicker.css';
 import 'react-calendar/dist/Calendar.css';
 
 import ChartControl from './Charts/ChartControl';
+import PolygonOverlayControls from './ControlPanel/PolygonOverlayControls';
 import VariableSelector from './VariableSelector/VariableSelector';
 import { RestrictDataHint, SearchHint } from './help';
 import getTargetFeatures from './ControlPanel/getTargetFeatures';
@@ -69,6 +70,7 @@ import {
   setControlPanelVisibility,
   setDataSearchMenuVisibility,
   setLockAlertsOpen,
+  setOverlayPolygonBounds,
   setParamLock,
   sparseDataQuerySend,
   storedProcedureRequestSend,
@@ -117,6 +119,7 @@ const mapDispatchToProps = {
   setControlPanelVisibility,
   setDataSearchMenuVisibility,
   setLockAlertsOpen,
+  setOverlayPolygonBounds,
   setParamLock,
   snackbarOpen,
   sparseDataQuerySend,
@@ -320,6 +323,16 @@ class VizControlPanel extends React.Component {
 
     if (spatialExtentChange || temporalRangeChange || vizTypeChange) {
       this.handleCheckQuerySize();
+    }
+    if (spatialExtentChange || temporalRangeChange) {
+      this.props.setOverlayPolygonBounds({
+        dt1: this.state.dt1,
+        dt2: this.state.dt2,
+        lat1: this.state.lat1,
+        lat2: this.state.lat2,
+        lon1: this.state.lon1,
+        lon2: this.state.lon2,
+      });
     }
 
     // Reset state if the variable target has changed, and is null
@@ -1185,6 +1198,8 @@ class VizControlPanel extends React.Component {
                   disabled={this.props.paramLock || !vizPageDataTargetDetails}
                 ></TextField>
               </Grid>
+
+              <PolygonOverlayControls />
 
               <ChartControl
                 overrideDisabledStyle={overrideDisabledStyle}

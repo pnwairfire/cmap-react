@@ -169,7 +169,18 @@ const Vis = () => {
   const isReady =
     selectedVarState === states.succeeded && visData[selectedVisVar].data;
 
-  if (notTried) {
+  const hasNoVisualizableVars =
+    visVarsLoadingState === states.succeeded &&
+    Array.isArray(visVars) &&
+    visVars.length === 0;
+
+  if (hasNoVisualizableVars) {
+    return (
+      <ErrorWrapper
+        message={'Sample visualization is unavailable for this dataset.'}
+      />
+    );
+  } else if (notTried) {
     return '';
     // return <DatasetIcon url={datasetData && datasetData.Icon_URL} />;
   } else if (hasFailed) {

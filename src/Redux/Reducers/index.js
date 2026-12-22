@@ -208,6 +208,30 @@ const initialState = {
 
   guestPlotLimitNotificationIsVisible: false,
 
+  overlayPolygons: {
+    showFirePerimeters: false,
+    showHmsSmoke: false,
+    smokeDensities: ['Light', 'Medium', 'Heavy'],
+    bounds: {
+      dt1: null,
+      dt2: null,
+      lat1: 24,
+      lat2: 50,
+      lon1: -126,
+      lon2: -66,
+    },
+    firePerimeters: {
+      data: null,
+      loading: false,
+      error: null,
+    },
+    hmsSmoke: {
+      data: null,
+      loading: false,
+      error: null,
+    },
+  },
+
   // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   // Data Submission state pieces - MIGRATED to dataSubmission slice reducer
