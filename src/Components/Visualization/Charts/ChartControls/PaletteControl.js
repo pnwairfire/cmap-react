@@ -16,12 +16,19 @@ const PaletteControl = (props) => {
   let {
     classes,
     setPalette, // a useState setter provided by parent
+    palette, // optional active palette name for menu highlight
+    extraOptions = [], // optional variable-specific palettes (e.g. EPA AQI)
     disable, // in tabbed context we sometimes want to disable the contol
   } = props;
 
   let dispatch = useDispatch();
 
   const [paletteAnchorElement, setPaletteAnchorElement] = useState(null);
+
+  const menuOptions = [
+    ...extraOptions,
+    ...colorscaleOptions.filter((opt) => !extraOptions.includes(opt)),
+  ];
 
   // when the paletteAnchorElement is set, the menu opens
   let handleOpenPalette = (event) => {
@@ -60,16 +67,18 @@ const PaletteControl = (props) => {
           className: classes.grayBackground,
         }}
       >
-        {colorscaleOptions.map((option, index) => (
-          <MenuItem
-            onClick={() =>
-              handlePaletteChoice(option === 'Default' ? 'heatmap' : option)
-            }
-            key={index}
-          >
-            {option}
-          </MenuItem>
-        ))}
+        {menuOptions.map((option, index) => {
+          const optionValue = option === 'Default' ? 'heatmap' : option;
+          return (
+            <MenuItem
+              selected={palette === optionValue}
+              onClick={() => handlePaletteChoice(optionValue)}
+              key={index}
+            >
+              {option}
+            </MenuItem>
+          );
+        })}
       </Menu>
     </React.Fragment>
   );
@@ -82,9 +91,16 @@ const StyledPaletteControl = withStyles(chartControlPaletteMenu)(
 export default StyledPaletteControl;
 
 // hook returns [controlTuple, toggleState]
-export const usePaletteControl = (initialState) => {
+export const usePaletteControl = (initialState, options = {}) => {
   let defaultState = initialState === undefined ? 'heatmap' : initialState;
   let [palette, setPalette] = useState(defaultState);
-  let paletteControlTuple = [StyledPaletteControl, { setPalette }];
+  let paletteControlTuple = [
+    StyledPaletteControl,
+    {
+      setPalette,
+      palette,
+      extraOptions: options.extraOptions || [],
+    },
+  ];
   return [paletteControlTuple, palette];
 };
