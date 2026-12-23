@@ -22,15 +22,27 @@ import {
   buildPlotlyMapboxOverlayLayers,
   resolveEffectiveOverlayBounds,
 } from '../helpers/polygonOverlayHelpers';
+import {
+  EPA_PM25_AQI_PALETTE_NAME,
+  aggregateSparseMapPoints,
+  buildPm25AqiColorbar,
+  buildPm25AqiColorscale,
+  computeMapFitZoom,
+  getDefaultPm25ContinuousRange,
+  isPm25Variable,
+} from '../helpers/pm25AqiHelpers';
 
 const MAP_RENDER_POINT_THRESHOLD = 20000;
+const DEFAULT_PM25_MARKER_SIZE = 8;
+const DEFAULT_PM25_MARKER_OPACITY = 0.92;
 
-const getSparseMapPlotConfig = (
+export const getSparseMapPlotConfig = (
   data,
   palette,
   zValues,
   overrides = {},
   mapboxLayers = null,
+  options = {},
 ) => {
   let { parameters, metadata } = data;
   let date = renderDate(parameters);
@@ -38,15 +50,114 @@ const getSparseMapPlotConfig = (
   let lon = renderLon(parameters);
   let depth = renderDepth(data);
 
-  let plotConfig = {
-    tabTitle: 'Map',
-    style: {
-      width: overrides.width || '60vw',
-      height: overrides.height || '40vw',
-      minWidth: '510px',
-      minHeight: overrides.minHeight || '340px',
-    },
-    data: [
+  const isPm25 =
+    options.isPm25 !== undefined
+      ? options.isPm25
+      : isPm25Variable(metadata, parameters);
+  const isAqiPalette = palette === EPA_PM25_AQI_PALETTE_NAME;
+
+  let traces;
+  let layoutMargin;
+  let mapZoom = data.zoom;
+
+  if (isPm25) {
+    const points = options.aggregatedPoints || aggregateSparseMapPoints(data);
+    const markerSize = Math.max(
+      2,
+      Number(
+        options.markerOptions && options.markerOptions.size !== undefined
+          ? options.markerOptions.size
+          : DEFAULT_PM25_MARKER_SIZE,
+      ) || DEFAULT_PM25_MARKER_SIZE,
+    );
+    const markerOpacity = Math.min(
+      1,
+      Math.max(
+        0.1,
+        Number(
+          options.markerOptions && options.markerOptions.opacity !== undefined
+            ? options.markerOptions.opacity
+            : DEFAULT_PM25_MARKER_OPACITY,
+        ) || DEFAULT_PM25_MARKER_OPACITY,
+      ),
+    );
+
+    mapZoom = computeMapFitZoom({
+      latMin: data.latMin,
+      latMax: data.latMax,
+      lonMin: data.lonMin,
+      lonMax: data.lonMax,
+      fallbackZoom: data.zoom,
+    });
+
+    const outlineTrace = {
+      type: 'scattermapbox',
+      mode: 'markers',
+      lon: points.lons,
+      lat: points.lats,
+      marker: {
+        size: markerSize + 2,
+        color: 'rgba(15, 15, 15, 0.85)',
+        opacity: Math.min(1, markerOpacity),
+      },
+      hoverinfo: 'skip',
+      showlegend: false,
+      name: '',
+    };
+
+    const markerConfig = isAqiPalette
+      ? {
+          size: markerSize,
+          opacity: markerOpacity,
+          color: points.bandValues,
+          cauto: false,
+          cmin: 0,
+          cmax: 6,
+          autocolorscale: false,
+          colorscale: buildPm25AqiColorscale(),
+          colorbar: buildPm25AqiColorbar(),
+        }
+      : {
+          size: markerSize,
+          opacity: markerOpacity,
+          color: points.values,
+          cauto: false,
+          cmin: Number(zValues[0]),
+          cmax: Number(zValues[1]),
+          autocolorscale: false,
+          colorscale: palette,
+          colorbar: {
+            title: {
+              text: `[${(metadata && metadata.Unit) || 'µg/m³'}]`,
+            },
+            exponentformat: 'power',
+          },
+        };
+
+    const pointsTrace = {
+      type: 'scattermapbox',
+      mode: 'markers',
+      lon: points.lons,
+      lat: points.lats,
+      marker: markerConfig,
+      hoverinfo: 'text',
+      hovertext: points.hovertext,
+      name: truncate60(metadata.Long_Name),
+      showlegend: false,
+    };
+
+    traces = [outlineTrace, pointsTrace];
+
+    if (isAqiPalette) {
+      layoutMargin = {
+        t: 115,
+        b: 115,
+        l: 40,
+        r: 130,
+      };
+    }
+  } else {
+    traces = [
       {
         zauto: false,
         zmin: zValues[0],
@@ -66,8 +177,21 @@ const getSparseMapPlotConfig = (
           exponentformat: 'power',
         },
       },
-    ],
+    ];
+  }
+
+  let plotConfig = {
+    tabTitle: 'Map',
+    style: {
+      width: overrides.width || '60vw',
+      height: overrides.height || '40vw',
+      minWidth: '510px',
+      minHeight: overrides.minHeight || '340px',
+    },
+    data: traces,
     layout: {
+      ...(layoutMargin ? { margin: layoutMargin } : {}),
+      showlegend: false,
       mapbox: {
         style: 'white-bg',
         layers:
@@ -75,7 +199,7 @@ const getSparseMapPlotConfig = (
             ? mapboxLayers
             : [{ ...BASE_SATELLITE_LAYER }],
         center: data.center,
-        zoom: data.zoom,
+        zoom: mapZoom,
       },
     },
     config: {
@@ -189,18 +313,45 @@ const SparseMapComponent = (props) => {
   const { pointCount } = data;
   const { varyWithSize } = overrides;
 
+  const isPm25 = isPm25Variable(data && data.metadata, data && data.parameters);
+
+  const aggregatedPoints = useMemo(
+    () => (isPm25 ? aggregateSparseMapPoints(data) : null),
+    [isPm25, data],
+  );
+
+  const defaultRangeValues = useMemo(
+    () =>
+      isPm25
+        ? getDefaultPm25ContinuousRange(
+            aggregatedPoints ? aggregatedPoints.values : data.variableValues,
+          )
+        : [data.zMin, data.zMax],
+    [isPm25, aggregatedPoints, data.variableValues, data.zMin, data.zMax],
+  );
+
   const overlayPolygons = useSelector((state) => state.overlayPolygons);
   const mapboxLayers = useChartPolygonOverlays(
     data && data.parameters,
     overlayPolygons,
   );
 
-  let [paletteControlTuple, palette] = usePaletteControl();
-  let [rangeControlTuple, rangeValues] = useColorscaleRangeControl([
-    data.zMin,
-    data.zMax,
-  ]);
-  let [markerControlTuple, markerOptions] = useMarkerOptions();
+  let [paletteControlTuple, palette] = usePaletteControl(
+    isPm25 ? EPA_PM25_AQI_PALETTE_NAME : 'heatmap',
+    {
+      extraOptions: isPm25 ? [EPA_PM25_AQI_PALETTE_NAME] : [],
+    },
+  );
+  let [rangeControlTuple, rangeValues] =
+    useColorscaleRangeControl(defaultRangeValues);
+  let [markerControlTuple, markerOptions] = useMarkerOptions(
+    isPm25
+      ? {
+          size: DEFAULT_PM25_MARKER_SIZE,
+          opacity: DEFAULT_PM25_MARKER_OPACITY,
+        }
+      : undefined,
+  );
 
   let scatterTypes = ['time', 'latitude', 'longitude'];
   if (data.hasDepth) {
@@ -216,28 +367,33 @@ const SparseMapComponent = (props) => {
     });
   });
 
-  // map plot uses palette and colorscaleRonge controls
+  // map plot uses palette, range, and (for discrete PM2.5 points) markerOptions controls
   let mapPlot = getSparseMapPlotConfig(
     data,
     palette,
     rangeValues,
     overrides,
     mapboxLayers,
+    {
+      isPm25,
+      aggregatedPoints,
+      markerOptions,
+    },
   );
 
   let controls = [paletteControlTuple, rangeControlTuple, markerControlTuple];
 
   const plots = [];
+  const effectiveMapPointCount =
+    isPm25 && aggregatedPoints ? aggregatedPoints.stationCount : pointCount;
+  const hasMapTab =
+    !(pointCount && varyWithSize) ||
+    effectiveMapPointCount < MAP_RENDER_POINT_THRESHOLD;
 
-  if (pointCount && varyWithSize) {
-    if (pointCount < MAP_RENDER_POINT_THRESHOLD) {
-      plots.push(mapPlot);
-    }
-    plots.push(...scatterPlots);
-  } else {
+  if (hasMapTab) {
     plots.push(mapPlot);
-    plots.push(...scatterPlots);
   }
+  plots.push(...scatterPlots);
 
   // function used by control panel to determine whether to disable a control
   // in a tabbed context; this is kludgy, and works off knowledge of the index of
@@ -245,16 +401,19 @@ const SparseMapComponent = (props) => {
   // the ChartTemplate nests the contols passed to it in between default controls:
   // [ (0) Dowload CSV, ..., (n-1) Persist Mode Bar, (n) Close Chart ]
   // so we add 1 to get the index of the controls we pass
+  const isAqiPalette = palette === EPA_PM25_AQI_PALETTE_NAME;
   let getShouldDisableControl =
     (totalCharts) =>
     ({ controlIndex, activeTabIndex }) => {
-      switch (activeTabIndex) {
-        case 0: // map
-          return totalCharts > 4 ? [3].includes(controlIndex) : false; // disable markerControl
-        default:
-          // scatter plots
-          return [1, 2].includes(controlIndex); // disable palette and rangeControl
+      if (hasMapTab && activeTabIndex === 0) {
+        if (isPm25) {
+          // EPA AQI uses fixed health breakpoints; enable range control only for continuous palettes
+          return isAqiPalette ? [2].includes(controlIndex) : false;
+        }
+        return totalCharts > 4 ? [3].includes(controlIndex) : false; // disable markerControl
       }
+      // scatter plots
+      return [1, 2].includes(controlIndex); // disable palette and rangeControl
     };
 
   let sparseMapChartConfig = {

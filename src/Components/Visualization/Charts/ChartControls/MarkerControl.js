@@ -271,17 +271,16 @@ const ConnectedMarkerOptions = withStyles(chartControlPanelStyles)(
 
 export default ConnectedMarkerOptions;
 
+export const DEFAULT_MARKER_COLOR = 'rgb(161, 246, 64)';
+
 // hook returns [controlTuple, toggleState]
 export const useMarkerOptions = (initialState) => {
-  // const blue = 'rgb(105, 255, 242)';
-  const green = 'rgb(161, 246, 64)';
   const defaultMarkerState = {
     opacity: 0.7,
-    color: green,
+    color: DEFAULT_MARKER_COLOR,
     size: 6,
+    ...(initialState || {}),
   };
-
-  // TODO incorporate initialState
 
   let [markerOptions, setMarkerOptions] = useState(defaultMarkerState);
 

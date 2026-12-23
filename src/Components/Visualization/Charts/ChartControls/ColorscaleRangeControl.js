@@ -15,22 +15,22 @@ import { useDispatch } from 'react-redux';
 import { setLoadingMessage } from '../../../../Redux/actions/ui';
 import { chartControlPanelPopoverStyles } from '../chartStyles';
 
-// validaiton helpers
+// validation helpers
 const checkLocalZMin = (localMin, localMax) => {
-  if (localMin > localMax) {
-    return `Min must be higher than max`;
-  }
   if (!/^[-+]?[0-9]*\.?[0-9]+$/.test(localMin)) {
     return 'Invalid value';
+  }
+  if (Number(localMin) > Number(localMax)) {
+    return `Min must be lower than max`;
   }
 };
 
 const checkLocalZMax = (localMin, localMax) => {
-  if (localMin > localMax) {
-    return `Min must be higher than max`;
-  }
   if (!/^[-+]?[0-9]*\.?[0-9]+$/.test(localMax)) {
     return 'Invalid value';
+  }
+  if (Number(localMin) > Number(localMax)) {
+    return `Min must be lower than max`;
   }
 };
 
